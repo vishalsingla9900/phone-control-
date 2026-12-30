@@ -1,76 +1,74 @@
 package com.jarvis.remotex
 
+import android.app.Activity
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedTextField
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
+    private val screenCaptureLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+                val serviceIntent = Intent(this, ScreenSessionService::class.java).apply {
+                    putExtra(ScreenSessionService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(ScreenSessionService.EXTRA_RESULT_DATA, result.data)
+                }
+                androidx.core.content.ContextCompat.startForegroundService(this, serviceIntent)
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    RemoteSupportHome()
+                Surface(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("JARVIS REMOTE X", style = MaterialTheme.typography.headlineMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Consent-based Android remote support")
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            "Screen sharing can start only after you press the button and approve " +
+                                "Android's own screen-capture prompt. An ongoing notification stays visible."
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Button(
+                            onClick = {
+                                val manager = getSystemService(MediaProjectionManager::class.java)
+                                screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Approve screen session") }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                startService(Intent(this@MainActivity, ScreenSessionService::class.java).apply {
+                                    action = ScreenSessionService.ACTION_STOP
+                                })
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Stop screen session") }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            "This milestone manages the visible Android permission and foreground-session " +
+                                "lifecycle only. It does not transmit screen content to another phone. " +
+                                "Pairing, encrypted transport and a live viewer are not implemented.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun RemoteSupportHome() {
-    var pairingCode by remember { mutableStateOf("") }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("JARVIS REMOTE X", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp))
-        Text("Consent-based Android remote support")
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "Pair only with someone who agrees to the session. " +
-                "Screen sharing, camera sharing, microphone access and remote assistance " +
-                "will each require their own visible approval. The device owner can stop a session."
-        )
-        Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
-            value = pairingCode,
-            onValueChange = { pairingCode = it.filter(Char::isDigit).take(6) },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("6-digit pairing code") },
-            singleLine = true
-        )
-        Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = { /* Pairing backend is intentionally not wired yet. */ },
-            enabled = pairingCode.length == 6,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Continue")
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Setup screen only — no connection or device access is active yet.",
-            style = MaterialTheme.typography.bodySmall
-        )
     }
 }
